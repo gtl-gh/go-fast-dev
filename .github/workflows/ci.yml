@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.27.1"
+          go-version-file: go.mod
           cache: true
 
       - name: Check UTF-8 without BOM
@@ -68,6 +68,6 @@ jobs:
       - name: Fuzz smoke (Linux)
         if: runner.os == 'Linux'
         run: |
-          go test -fuzz=FuzzMaskLog -fuzztime=5s ./desensitize
-          go test -fuzz=FuzzSanitizeExcelFormula -fuzztime=5s ./excel
-          go test -fuzz=FuzzSanitizeFilename -fuzztime=5s ./file
+          go test -run='^$' -fuzz=FuzzMaskSliderAndLog -fuzztime=5s ./desensitize
+          go test -run='^$' -fuzz=FuzzSanitizeExcelFormula -fuzztime=5s ./excel
+          go test -run='^$' -fuzz=FuzzSanitizeFilename -fuzztime=5s ./file
