@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.1"
+          cache: true
+
+      - name: Check UTF-8 without BOM
+        shell: bash
+        run: |
+          if grep -rlI $'\xEF\xBB\xBF' --exclude-dir=.git .; then
+            echo "Found UTF-8 BOM files!"
+            exit 1
+          fi
+
+      - name: Check gofmt
+        shell: bash
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then
+            echo "Unformatted files:"
+            echo "$out"
+            exit 1
+          fi
+
+      - name: Check go-admin-core import isolation
+        shell: bash
+        run: |
+          if grep -rn "github.com/go-admin-team/go-admin-core/v2" --include="*.go" . \
+            | grep -v -E '^\./(adapter/goadmin|examples/goadmin)/'; then
+            echo "Forbidden import of go-admin-core/v2 outside adapter/goadmin/"
+            exit 1
+          fi
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run tests (Linux with -race)
+        if: runner.os == 'Linux'
+        run: go test -race -count=1 -shuffle=on -coverprofile=coverage.out ./...
+
+      - name: Run tests (Windows without CGO)
+        if: runner.os == 'Windows'
+        env:
+          CGO_ENABLED: "0"
+        run: go test -count=1 -shuffle=on ./...
+
+      - name: Cross-platform CGO_ENABLED=0 build
+        shell: bash
+        run: |
+          CGO_ENABLED=0 GOOS=linux go build ./...
+          CGO_ENABLED=0 GOOS=windows go build ./...
+
+      - name: Fuzz smoke (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          go test -fuzz=FuzzMaskLog -fuzztime=5s ./desensitize
+          go test -fuzz=FuzzSanitizeExcelFormula -fuzztime=5s ./excel
+          go test -fuzz=FuzzSanitizeFilename -fuzztime=5s ./file
