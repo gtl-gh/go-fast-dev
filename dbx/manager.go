@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/glebarez/sqlite"
+	"go.yaml.in/yaml/v3"
 	"gorm.io/gorm"
 	"gorm.io/plugin/dbresolver"
 )
@@ -45,15 +46,76 @@ type ResolverRule struct {
 type DatasourceConfig struct {
 	Driver          string         `yaml:"driver" json:"driver"`
 	Source          string         `yaml:"source" json:"source"`
+	AutoInit        *bool          `yaml:"auto_init" json:"auto_init"`
 	Sources         []string       `yaml:"sources" json:"sources"`
 	Replicas        []string       `yaml:"replicas" json:"replicas"`
 	Policy          string         `yaml:"policy" json:"policy"`
 	Tables          []string       `yaml:"tables" json:"tables"`
 	Registers       []ResolverRule `yaml:"registers" json:"registers"`
-	MaxIdleConns    int            `yaml:"maxIdleConns" json:"maxIdleConns"`
-	MaxOpenConns    int            `yaml:"maxOpenConns" json:"maxOpenConns"`
-	ConnMaxIdleTime int            `yaml:"connMaxIdleTime" json:"connMaxIdleTime"`
-	ConnMaxLifeTime int            `yaml:"connMaxLifeTime" json:"connMaxLifeTime"`
+	MaxIdleConns    int            `yaml:"max_idle_conns" json:"max_idle_conns"`
+	MaxOpenConns    int            `yaml:"max_open_conns" json:"max_open_conns"`
+	ConnMaxIdleTime int            `yaml:"conn_max_idle_time" json:"conn_max_idle_time"`
+	ConnMaxLifeTime int            `yaml:"conn_max_lifetime" json:"conn_max_lifetime"`
+}
+
+// UnmarshalYAML 解析 DatasourceConfig，优先使用 snake_case 键名并兼容旧版 camelCase 键名。
+func (c *DatasourceConfig) UnmarshalYAML(value *yaml.Node) error {
+	type rawDatasource struct {
+		Driver            string         `yaml:"driver"`
+		Source            string         `yaml:"source"`
+		AutoInit          *bool          `yaml:"auto_init"`
+		AutoInitCamel     *bool          `yaml:"autoInit"`
+		Sources           []string       `yaml:"sources"`
+		Replicas          []string       `yaml:"replicas"`
+		Policy            string         `yaml:"policy"`
+		Tables            []string       `yaml:"tables"`
+		Registers         []ResolverRule `yaml:"registers"`
+		MaxIdleConns      *int           `yaml:"max_idle_conns"`
+		MaxIdleConnsCamel *int           `yaml:"maxIdleConns"`
+		MaxOpenConns      *int           `yaml:"max_open_conns"`
+		MaxOpenConnsCamel *int           `yaml:"maxOpenConns"`
+		ConnMaxIdle       *int           `yaml:"conn_max_idle_time"`
+		ConnMaxIdleCamel  *int           `yaml:"connMaxIdleTime"`
+		ConnMaxLife       *int           `yaml:"conn_max_lifetime"`
+		ConnMaxLifeCamel  *int           `yaml:"connMaxLifeTime"`
+	}
+	var raw rawDatasource
+	if err := value.Decode(&raw); err != nil {
+		return err
+	}
+	c.Driver = raw.Driver
+	c.Source = raw.Source
+	c.Sources = raw.Sources
+	c.Replicas = raw.Replicas
+	c.Policy = raw.Policy
+	c.Tables = raw.Tables
+	c.Registers = raw.Registers
+	if raw.AutoInit != nil {
+		c.AutoInit = raw.AutoInit
+	} else {
+		c.AutoInit = raw.AutoInitCamel
+	}
+	if raw.MaxIdleConns != nil {
+		c.MaxIdleConns = *raw.MaxIdleConns
+	} else if raw.MaxIdleConnsCamel != nil {
+		c.MaxIdleConns = *raw.MaxIdleConnsCamel
+	}
+	if raw.MaxOpenConns != nil {
+		c.MaxOpenConns = *raw.MaxOpenConns
+	} else if raw.MaxOpenConnsCamel != nil {
+		c.MaxOpenConns = *raw.MaxOpenConnsCamel
+	}
+	if raw.ConnMaxIdle != nil {
+		c.ConnMaxIdleTime = *raw.ConnMaxIdle
+	} else if raw.ConnMaxIdleCamel != nil {
+		c.ConnMaxIdleTime = *raw.ConnMaxIdleCamel
+	}
+	if raw.ConnMaxLife != nil {
+		c.ConnMaxLifeTime = *raw.ConnMaxLife
+	} else if raw.ConnMaxLifeCamel != nil {
+		c.ConnMaxLifeTime = *raw.ConnMaxLifeCamel
+	}
+	return nil
 }
 
 // SetDefaults 归一化驱动名称与默认策略字段。

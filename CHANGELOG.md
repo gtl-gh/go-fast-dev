@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.1] - 2026-12-31
+
+### 新增
+- **统一存储配置（`core/config`）**：新增 `settings.storage`（`Storage` / `StorageRedis` / `StorageRedisQueue` / `StorageMemory` / `StorageMemoryQueue`），通过 `driver: redis | memory` 一处配置统一管理缓存与队列连接，并由 `(*Storage).ApplyTo` 自动向 `CacheConfig` / `QueueConfig` 回填兼容。
+- **扁平化 `snake_case` 顶层配置（`core/config`）**：支持 `settings.server`（含 `cors` / `rate_limit` / `shutdown` / `frontend`）、`settings.logger.audit_log_db`、`settings.auth`（`token` + `captcha`）与顶层 `settings.fastdev`，加载时自动兼容回填至 `ApplicationConfig`、`JwtConfig`、`LoggerConfig.EnabledDB`、`ExtendConfig` 与 `RegisterExtend`。
+- **数据源配置增强（`dbx`）**：`DatasourceConfig` 新增 `auto_init`（`*bool`），连接池参数标签统一为 `snake_case`（`max_idle_conns`、`max_open_conns`、`conn_max_idle_time`、`conn_max_life_time`），并通过自定义 `UnmarshalYAML` 向后兼容旧 `camelCase` 写法。
+
 ## [0.2.0] - 2026-12-31
 
 本版本正式将后端基础底座收敛至 `go-fast-dev`，新增异构多数据源与读写分离能力，并彻底移除对 `go-admin-core/v2` 的依赖。

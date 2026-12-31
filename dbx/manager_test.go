@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"go.yaml.in/yaml/v3"
 	"gorm.io/gorm"
 	"gorm.io/plugin/dbresolver"
 )
@@ -236,5 +237,41 @@ func TestRedactDSN(t *testing.T) {
 		if strings.Contains(got, "s3cr3t") || strings.Contains(got, "topsecret") || strings.Contains(got, "mysecret") {
 			t.Errorf("RedactDSN leaked secret: %q", got)
 		}
+	}
+}
+
+func TestDatasourceConfigUnmarshalSnakeAndCamel(t *testing.T) {
+	var snake DatasourceConfig
+	err := yaml.Unmarshal([]byte(`
+driver: mysql
+source: dsn-snake
+auto_init: false
+max_idle_conns: 10
+max_open_conns: 50
+conn_max_idle_time: 120
+conn_max_lifetime: 1800
+`), &snake)
+	if err != nil {
+		t.Fatalf("unmarshal snake_case failed: %v", err)
+	}
+	if snake.AutoInit == nil || *snake.AutoInit || snake.MaxIdleConns != 10 || snake.MaxOpenConns != 50 || snake.ConnMaxIdleTime != 120 || snake.ConnMaxLifeTime != 1800 {
+		t.Fatalf("unexpected snake_case config: %+v", snake)
+	}
+
+	var camel DatasourceConfig
+	err = yaml.Unmarshal([]byte(`
+driver: postgres
+source: dsn-camel
+autoInit: true
+maxIdleConns: 8
+maxOpenConns: 40
+connMaxIdleTime: 60
+connMaxLifeTime: 900
+`), &camel)
+	if err != nil {
+		t.Fatalf("unmarshal camelCase failed: %v", err)
+	}
+	if camel.AutoInit == nil || !*camel.AutoInit || camel.MaxIdleConns != 8 || camel.MaxOpenConns != 40 || camel.ConnMaxIdleTime != 60 || camel.ConnMaxLifeTime != 900 {
+		t.Fatalf("unexpected camelCase config: %+v", camel)
 	}
 }
