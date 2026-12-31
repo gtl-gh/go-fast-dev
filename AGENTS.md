@@ -21,7 +21,7 @@
 
 ## 3. 本仓库 10 条硬禁令
 
-1. **隔离上游依赖**：除 `adapter/goadmin/` 外，任何核心包禁止 `import github.com/go-admin-team/go-admin-core/v2`。
+1. **无上游框架依赖**：本仓库已彻底移除 `github.com/go-admin-team/go-admin-core/v2`，底座能力统一收敛于 `core/` 与 `dbx/`。
 2. **零 CGO 与最小依赖**：坚持 100% 纯 Go 零 CGO；禁止随意新增第三方重依赖（仅限隔离叶子包 `file/s3store`、`xss`、`captcha/behavior`）。
 3. **统一主键**：新业务主键统一使用 RFC 9562 单调 UUID v7（`dbx/`），不引入雪花 ID 与其大整数序列化层。
 4. **统一横切契约**：核心包日志统一用 `*slog.Logger`（禁引外部日志库）；配置为纯 struct（实现 `SetDefaults()` + `Validate() error`）；持有后台协程/长连接的组件必实现 `Close(ctx context.Context) error`。
